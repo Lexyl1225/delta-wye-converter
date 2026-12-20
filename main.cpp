@@ -651,6 +651,8 @@ int runConsole(int argc, char* argv[]) {
             std::cerr << "Zero denominator\n";
             return 1;
         }
+        // The output is in the order Za, Zb, Zc to match the input order of Zab, Zbc, Zca.
+        std::cout << "Results:\n";
         std::cout << "Za=" << formatRectangular(za)
                   << " (" << formatPolar(za) << ")\n";
         std::cout << "Zb=" << formatRectangular(zb)
@@ -672,6 +674,8 @@ int runConsole(int argc, char* argv[]) {
             std::cerr << "Zero Wye impedance\n";
             return 1;
         }
+        // The output is in the order Zab, Zbc, Zca to match the input order of Za, Zb, Zc.
+        std::cout << "Results:\n";
         std::cout << "Zab=" << formatRectangular(zab)
                   << " (" << formatPolar(zab) << ")\n";
         std::cout << "Zbc=" << formatRectangular(zbc)
