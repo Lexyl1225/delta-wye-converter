@@ -1,0 +1,2 @@
+// Application icon. 101 must match IDI_APP in main.cpp.
+101 ICON "IIEE2.ico"
