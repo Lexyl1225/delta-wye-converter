@@ -7,7 +7,7 @@
 ; ============================================================
 
 #define AppName      "Delta Wye Converter"
-#define AppVersion   "1.1.2"
+#define AppVersion   "1.1.3"
 #define AppPublisher "Engr. APF"
 #define AppExeName   "DeltaWyeConverter.exe"
 #define AppID        "{{A3F8C2D1-5E6B-4A7C-9D0E-1F2B3C4D5E6F}"

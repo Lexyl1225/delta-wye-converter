@@ -1,2 +1,6 @@
-// Application icon. 101 must match IDI_APP in main.cpp.
+// Application icon. 101 must match kAppIcon in gui.cpp.
 101 ICON "IIEE2.ico"
+
+// Modern control styles and sharp text on high-DPI screens. 1 24 is the
+// program's own manifest (CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST).
+1 24 "app.manifest"

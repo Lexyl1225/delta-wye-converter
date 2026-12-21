@@ -1,0 +1,28 @@
+# Build output from build.bat.
+# DeltaWyeConverter.exe and installer/*.exe are left out of this list on
+# purpose: they are the released program and are kept in the repository.
+*.o
+*.obj
+*.a
+*.res
+*.pdb
+*.ilk
+test_*.exe
+build/
+
+# Editors
+.vscode/
+.vs/
+.idea/
+*.swp
+*~
+
+# Personal Claude Code settings
+.claude/settings.local.json
+
+# Windows
+Thumbs.db
+desktop.ini
+
+# Files saved from the program
+/solution*.txt
