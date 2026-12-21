@@ -125,9 +125,13 @@ bool parsePolar(const std::string& text, Polar& value) {
             angleStart = anglePosition + 3;
         }
         const std::string angleText = normalized.substr(angleStart);
-        value.magnitude = std::stod(magnitudeText);
-        value.angle_degrees = std::stod(angleText);
-        return std::isfinite(value.magnitude) &&
+        std::size_t magnitudeEnd = 0;
+        std::size_t angleEnd = 0;
+        value.magnitude = std::stod(magnitudeText, &magnitudeEnd);
+        value.angle_degrees = std::stod(angleText, &angleEnd);
+        return magnitudeEnd == magnitudeText.size() &&
+               angleEnd == angleText.size() &&
+               std::isfinite(value.magnitude) &&
                std::isfinite(value.angle_degrees) &&
                value.magnitude >= 0.0;
     } catch (...) {

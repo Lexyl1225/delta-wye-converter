@@ -20,6 +20,16 @@ int main() {
     assert(std::abs(polar.angle_degrees - 53.130102354156) < 1e-9);
     assert(formatPolar(input).find("\xE2\x88\xA0") != std::string::npos);
 
+    Polar parsed;
+    assert(parsePolar("5.8\xE2\x88\xA0-70", parsed));
+    assert(parsed.magnitude == 5.8 && parsed.angle_degrees == -70.0);
+    assert(parsePolar(" 3 < 60 ", parsed));
+    assert(std::abs(toRectangular(parsed).real() - 1.5) < 1e-9);
+    assert(!parsePolar("3", parsed));
+    assert(!parsePolar("-3<60", parsed));
+    assert(!parsePolar("3<60abc", parsed));
+    assert(!parsePolar("3+j4<60", parsed));
+
     Rectangular zab, zbc, zca, za, zb, zc;
     assert(parseRectangular("3+j4", zab));
     assert(parseRectangular("5-j2", zbc));

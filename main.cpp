@@ -51,6 +51,11 @@ constexpr int IDC_OUTPUT_CLEAR = 1046;
 constexpr int IDC_OUTPUT_COPY = 1047;
 constexpr int IDC_OUTPUT_SAVE = 1048;
 constexpr int IDC_OUTPUT_PRINT = 1049;
+constexpr int IDC_CONVERT_RECT = 1050;
+constexpr int IDC_CONVERT_POLAR = 1051;
+constexpr int IDC_CONVERT_TO_POLAR = 1052;
+constexpr int IDC_CONVERT_TO_RECT = 1053;
+constexpr int IDC_CONVERT_CLEAR = 1054;
 
 HFONT gFontLabel = nullptr;
 HFONT gFontInput = nullptr;
@@ -416,6 +421,38 @@ void computeWyePolar(HWND parent) {
     appendOutput(output.str());
 }
 
+void convertRectToPolar(HWND parent) {
+    Rectangular value;
+    if (!parseRectangular(getText(GetDlgItem(parent, IDC_CONVERT_RECT)), value)) {
+        showError("Invalid Input",
+                  "Enter the value in rectangular form: a+jb or a-jb.");
+        return;
+    }
+    const std::string polar = formatPolar(value);
+    setTextUtf8(GetDlgItem(parent, IDC_CONVERT_POLAR), polar);
+    appendOutput("RECTANGULAR -> POLAR\r\n" + formatRectangular(value) +
+                 " = " + polar);
+}
+
+void convertPolarToRect(HWND parent) {
+    const std::string text = getText(GetDlgItem(parent, IDC_CONVERT_POLAR));
+    Polar polar;
+    if (!parsePolar(text, polar)) {
+        showError("Invalid Input",
+                  "Enter the value in polar form, with the angle in degrees: "
+                  "5\xE2\x88\xA0" "53.13 or 5<53.13.");
+        return;
+    }
+    const std::string rectangular = formatRectangular(toRectangular(polar));
+    setTextUtf8(GetDlgItem(parent, IDC_CONVERT_RECT), rectangular);
+    appendOutput("POLAR -> RECTANGULAR\r\n" + text + " = " + rectangular);
+}
+
+void clearConverter(HWND parent) {
+    SetWindowTextW(GetDlgItem(parent, IDC_CONVERT_RECT), L"");
+    SetWindowTextW(GetDlgItem(parent, IDC_CONVERT_POLAR), L"");
+}
+
 void copyOutput() {
     int length = GetWindowTextLengthW(gOutput);
     if (length == 0) return;
@@ -562,6 +599,21 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam,
         makeEdit(window, IDC_RESULT_ZBC_POLAR, rightX + 55, 505, 270, 26, true);
         makeEdit(window, IDC_RESULT_ZCA_POLAR, rightX + 55, 540, 270, 26, true);
 
+        makeStatic(window, L"RECTANGULAR <-> POLAR", rightX, 594, 325, 22);
+        makeStatic(window, L"Rect", rightX, 629, 50, 22);
+        makeStatic(window, L"Polar", rightX, 664, 50, 22);
+        makeEdit(window, IDC_CONVERT_RECT, rightX + 55, 625, 270, 26);
+        makeEdit(window, IDC_CONVERT_POLAR, rightX + 55, 660, 270, 26);
+        setTextUtf8(GetDlgItem(window, IDC_CONVERT_RECT), "3+j4");
+        makeButton(window, L"To Polar", IDC_CONVERT_TO_POLAR,
+                   rightX, 697, 110, 32);
+        makeButton(window, L"To Rect", IDC_CONVERT_TO_RECT,
+                   rightX + 118, 697, 110, 32);
+        makeButton(window, L"Clear", IDC_CONVERT_CLEAR,
+                   rightX + 236, 697, 89, 32);
+        makeStatic(window, L"Type polar as 5<53.13 (degrees)",
+                   rightX, 738, 325, 22);
+
         makeButton(window, L"Clear Solution", IDC_OUTPUT_CLEAR, 20, 590, 120, 28);
         makeButton(window, L"Copy", IDC_OUTPUT_COPY, 148, 590, 70, 28);
         makeButton(window, L"Save As", IDC_OUTPUT_SAVE, 226, 590, 90, 28);
@@ -569,13 +621,13 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam,
         gOutput = CreateWindowW(L"EDIT", L"",
                                 WS_CHILD | WS_VISIBLE | WS_BORDER |
                                 ES_MULTILINE | ES_AUTOVSCROLL | WS_VSCROLL,
-                                20, 625, 1050, 135, window,
+                                20, 625, 722, 135, window,
                                 reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_OUTPUT)),
                                 GetModuleHandleW(nullptr), nullptr);
         SendMessageW(gOutput, WM_SETFONT,
                      reinterpret_cast<WPARAM>(gFontInput), TRUE);
         setTextUtf8(gOutput,
-                    "Ready. Enter impedances in a +/- jb form and press COMPUTE.");
+                    "Ready. Enter impedances in a +/- jb form and press COMPUTE.\r\n");
         break;
     }
 
@@ -587,6 +639,9 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam,
         case IDC_WYE_COMPUTE: computeWye(window); break;
         case IDC_WYE_POLAR: computeWyePolar(window); break;
         case IDC_WYE_CLEAR: clearWye(window); break;
+        case IDC_CONVERT_TO_POLAR: convertRectToPolar(window); break;
+        case IDC_CONVERT_TO_RECT: convertPolarToRect(window); break;
+        case IDC_CONVERT_CLEAR: clearConverter(window); break;
         case IDC_OUTPUT_CLEAR: SetWindowTextW(gOutput, L""); break;
         case IDC_OUTPUT_COPY: copyOutput(); break;
         case IDC_OUTPUT_SAVE: saveOutput(window); break;
@@ -613,9 +668,32 @@ LRESULT CALLBACK windowProc(HWND window, UINT message, WPARAM wParam,
     return 0;
 }
 
+// Reads three impedances, in polar form if polarInput is set and rectangular
+// form otherwise. Reports the problem and returns false if any is invalid.
+bool parseImpedances(char* const values[], bool polarInput, Rectangular& first,
+                     Rectangular& second, Rectangular& third) {
+    Rectangular* const results[] = {&first, &second, &third};
+    for (int i = 0; i < 3; ++i) {
+        if (polarInput) {
+            Polar polar;
+            if (!parsePolar(values[i], polar)) {
+                std::cerr << "Invalid polar impedance\n";
+                return false;
+            }
+            *results[i] = toRectangular(polar);
+        } else if (!parseRectangular(values[i], *results[i])) {
+            std::cerr << "Invalid rectangular impedance\n";
+            return false;
+        }
+    }
+    return true;
+}
+
 int runConsole(int argc, char* argv[]) {
     if (argc < 2) return -1;
     std::string command = argv[1];
+    const bool polarInput =
+        argc == 6 && std::string(argv[2]) == "--polar-input";
 
     if (command == "--rect-to-polar" && argc == 3) {
         Rectangular value;
@@ -623,28 +701,25 @@ int runConsole(int argc, char* argv[]) {
             std::cerr << "Invalid rectangular value\n";
             return 1;
         }
-        std::cout << formatRectangular(value) << " = "
+        std::cout << "Result:\n" << formatRectangular(value) << " = "
                   << formatPolar(value) << '\n';
         return 0;
     }
 
-    if (command == "--polar-to-rect" && argc == 4) {
+    if (command == "--polar-to-rect" && argc == 3) {
         Polar polar;
-        std::string text = std::string(argv[2]) + "\xE2\x88\xA0" + argv[3];
-        if (!parsePolar(text, polar)) {
+        if (!parsePolar(argv[2], polar)) {
             std::cerr << "Invalid polar value\n";
             return 1;
         }
-        std::cout << formatRectangular(toRectangular(polar)) << '\n';
+        std::cout << "Result:\n" << formatRectangular(toRectangular(polar)) << '\n';
         return 0;
     }
 
-    if (command == "--delta" && argc == 5) {
+    if (command == "--delta" && (argc == 5 || polarInput)) {
         Rectangular zab, zbc, zca, za, zb, zc;
-        if (!parseRectangular(argv[2], zab) ||
-            !parseRectangular(argv[3], zbc) ||
-            !parseRectangular(argv[4], zca)) {
-            std::cerr << "Invalid rectangular impedance\n";
+        if (!parseImpedances(argv + (polarInput ? 3 : 2), polarInput,
+                             zab, zbc, zca)) {
             return 1;
         }
         if (!deltaToWye(zab, zbc, zca, za, zb, zc)) {
@@ -662,12 +737,10 @@ int runConsole(int argc, char* argv[]) {
         return 0;
     }
 
-    if (command == "--wye" && argc == 5) {
+    if (command == "--wye" && (argc == 5 || polarInput)) {
         Rectangular za, zb, zc, zab, zbc, zca;
-        if (!parseRectangular(argv[2], za) ||
-            !parseRectangular(argv[3], zb) ||
-            !parseRectangular(argv[4], zc)) {
-            std::cerr << "Invalid rectangular impedance\n";
+        if (!parseImpedances(argv + (polarInput ? 3 : 2), polarInput,
+                             za, zb, zc)) {
             return 1;
         }
         if (!wyeToDelta(za, zb, zc, zab, zbc, zca)) {
@@ -688,9 +761,12 @@ int runConsole(int argc, char* argv[]) {
     std::cerr
         << "Usage:\n"
         << "  DeltaWyeConverter.exe --delta Zab Zbc Zca\n"
+        << "  DeltaWyeConverter.exe --delta --polar-input Zab Zbc Zca\n"
         << "  DeltaWyeConverter.exe --wye Za Zb Zc\n"
+        << "  DeltaWyeConverter.exe --wye --polar-input Za Zb Zc\n"
         << "  DeltaWyeConverter.exe --rect-to-polar \"3+j4\"\n"
-        << "  DeltaWyeConverter.exe --polar-to-rect magnitude angle\n";
+        << "  DeltaWyeConverter.exe --polar-to-rect \"5<53.13\"\n"
+        << "Polar values are \"r<angle\" in degrees; the angle symbol also works.\n";
     return 1;
 }
 
@@ -763,6 +839,26 @@ int runConsoleForDisplay(int argc, char* argv[]) {
     return result;
 }
 
+// The arguments given to main() are in the system's ANSI code page, which has no
+// angle symbol. Returns them as UTF-8, taken from the Unicode command line.
+std::vector<std::string> utf8Arguments() {
+    std::vector<std::string> arguments;
+    int count = 0;
+    LPWSTR* wide = CommandLineToArgvW(GetCommandLineW(), &count);
+    if (!wide) return arguments;
+    for (int i = 0; i < count; ++i) {
+        const int size = WideCharToMultiByte(CP_UTF8, 0, wide[i], -1, nullptr,
+                                             0, nullptr, nullptr);
+        std::string text(static_cast<std::size_t>(size), '\0');
+        WideCharToMultiByte(CP_UTF8, 0, wide[i], -1, text.data(), size,
+                            nullptr, nullptr);
+        if (!text.empty()) text.pop_back();  // the terminating null
+        arguments.push_back(text);
+    }
+    LocalFree(wide);
+    return arguments;
+}
+
 int runGui() {
     HINSTANCE instance = GetModuleHandleW(nullptr);
     WNDCLASSEXW windowClass{};
@@ -810,7 +906,16 @@ int main(int argc, char* argv[]) {
         // then put the user's setting back.
         const UINT oldCodePage = GetConsoleOutputCP();  // 0 without a console
         if (oldCodePage) SetConsoleOutputCP(CP_UTF8);
-        const int result = runConsoleForDisplay(argc, argv);
+        std::vector<std::string> arguments = utf8Arguments();
+        std::vector<char*> pointers;
+        for (std::string& argument : arguments) {
+            pointers.push_back(argument.data());
+        }
+        const int result =
+            pointers.empty()
+                ? runConsoleForDisplay(argc, argv)
+                : runConsoleForDisplay(static_cast<int>(pointers.size()),
+                                       pointers.data());
         std::cout.flush();
         if (oldCodePage) SetConsoleOutputCP(oldCodePage);
         return result;
